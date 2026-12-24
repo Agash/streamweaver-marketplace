@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Agash/streamweaver-marketplace/main/schema/catalog.schema.json",
+  "title": "What the maintainers decide",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "maintainers",
+    "scopes",
+    "shippedWithApp",
+    "featured"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "maintainers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "GitHub names that may list anything."
+    },
+    "scopes": {
+      "type": "object",
+      "description": "Scopes that are no GitHub name, or whose owner was checked.",
+      "propertyNames": {
+        "pattern": "^@[a-z0-9][a-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "shippedWithApp": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+      },
+      "description": "Packages StreamWeaver brings along, which others may need."
+    },
+    "featured": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "starterPack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,130 @@
+name: Publish
+
+# A push reads what is new. Once a day every package file is downloaded again and compared with its hash.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - "catalog.json"
+      - "schema/**"
+      - "scripts/**"
+      - "site/**"
+      - ".github/workflows/publish.yml"
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  # Downloads and reads files of other people, so it can write nothing.
+  read:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      failures: ${{ steps.registry.outputs.failures }}
+      left-out: ${{ steps.registry.outputs.left-out }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Build the registry
+        id: registry
+        env:
+          RECHECK: ${{ github.event_name != 'push' && '--recheck' || '' }}
+        run: node scripts/publish.mjs $RECHECK
+      - uses: actions/upload-artifact@v7
+        with:
+          name: registry
+          path: registry
+          if-no-files-found: error
+
+  commit:
+    needs: read
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: rm -rf registry
+      - uses: actions/download-artifact@v8
+        with:
+          name: registry
+          path: registry
+      - name: Commit the registry
+        run: |
+          git add --all registry
+          if git diff --cached --quiet; then
+            echo "The registry is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(registry): update"
+          git pull --rebase
+          git push
+
+  site:
+    needs: read
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: registry
+          path: site/registry
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deployment
+
+  report:
+    needs: [read, commit]
+    if: needs.read.outputs.failures != '' || needs.read.outputs.left-out != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue for versions that are no longer offered
+        if: needs.read.outputs.failures != ''
+        uses: actions/github-script@v9
+        env:
+          FAILURES: ${{ needs.read.outputs.failures }}
+        with:
+          script: |
+            const failures = JSON.parse(process.env.FAILURES);
+            await github.rest.issues.create({
+              ...context.repo,
+              title: `Packages that failed the check (${new Date().toISOString().slice(0, 10)})`,
+              body: `These versions are no longer offered:\n\n\`\`\`json\n${JSON.stringify(failures, null, 2).replaceAll("`", "\\u0060")}\n\`\`\``,
+            });
+      - name: Fail for new versions that were left out
+        if: needs.read.outputs.left-out != '0'
+        run: |
+          echo "::error::Some versions could not be read and are not in the registry. The job that reads them says why."
+          exit 1

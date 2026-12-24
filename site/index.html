@@ -1,45 +1,31 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
     <title>StreamWeaver Marketplace</title>
-    <meta name="description" content="Community plugins, blueprint templates, overlays, themes, and voices for StreamWeaver." />
-    <link rel="stylesheet" href="style.css" />
+    <meta name="description" content="Plugins, overlays, themes, operator panels, Blueprint templates and complete setups for StreamWeaver.">
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" type="module"></script>
   </head>
   <body>
-    <header class="hero">
-      <div class="hero-inner">
-        <h1>StreamWeaver Marketplace</h1>
-        <p>Plugins, blueprint templates, overlays, themes, and voices — built by the StreamWeaver community.</p>
-      </div>
+    <header>
+      <h1>StreamWeaver Marketplace</h1>
+      <p>Overlays, plugins and whole streaming setups, made by streamers and developers.</p>
     </header>
-
-    <main class="container">
-      <section class="controls">
-        <input id="search" type="search" placeholder="Search packages…" aria-label="Search packages" />
-        <div class="filter-row" id="type-filters" role="group" aria-label="Filter by type"></div>
-        <label class="verified-toggle">
-          <input id="verified-only" type="checkbox" />
-          Verified only
-        </label>
-      </section>
-
-      <section id="results" class="results" aria-live="polite"></section>
-
-      <section id="empty" class="empty hidden">
-        <h2>No packages found.</h2>
-        <p>The registry is empty or no entries match your filters.</p>
-      </section>
+    <main>
+      <search>
+        <input id="search" type="search" placeholder="Search" aria-label="Search packages">
+        <div id="types" role="group" aria-label="Kind of package"></div>
+        <label><input id="verified" type="checkbox"> Verified authors only</label>
+      </search>
+      <p id="message" role="status">Loading…</p>
+      <ul id="packages"></ul>
     </main>
-
-    <footer class="footer">
-      <p>
-        Manifests are MIT-licensed metadata only — package authors retain their own licenses.
-        Source: <a href="https://github.com/Agash/streamweaver-marketplace">github.com/Agash/streamweaver-marketplace</a>
-      </p>
+    <footer>
+      <a href="https://github.com/Agash/streamweaver-marketplace/blob/main/CONTRIBUTING.md">Publish your own</a>
+      <a href="https://github.com/Agash/streamweaver-marketplace">How the marketplace works</a>
     </footer>
-
-    <script src="app.js"></script>
   </body>
 </html>

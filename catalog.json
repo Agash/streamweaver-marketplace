@@ -1,0 +1,26 @@
+{
+  "$schema": "./schema/catalog.schema.json",
+  "maintainers": [
+    "Agash"
+  ],
+  "scopes": {
+    "@streamweaver": {
+      "owners": [
+        "Agash"
+      ],
+      "verified": true
+    },
+    "@streamweaver-samples": {
+      "owners": [
+        "Agash"
+      ],
+      "verified": true
+    }
+  },
+  "shippedWithApp": [
+    "@streamweaver/overlay-builtins",
+    "@streamweaver/operator-builtins",
+    "@streamweaver/kick"
+  ],
+  "featured": []
+}

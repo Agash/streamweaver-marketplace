@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Agash/streamweaver-marketplace/main/schema/listing.schema.json",
+  "title": "A version of a package in the marketplace",
+  "description": "Its folder says which package and version it is; everything else is read from the package file.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "url": {
+      "$ref": "#/$defs/web",
+      "description": "Where the .swpkg is downloaded from."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The SHA-256 of the file at url."
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.swpkg$",
+      "description": "A small .swpkg beside this file, in place of url and sha256."
+    },
+    "package": {
+      "type": "object",
+"$ref": "#/$defs/about",
+      "required": [
+        "type",
+        "name"
+      ],
+      "unevaluatedProperties": false,
+      "description": "What the package is, for a package that is sold: the marketplace cannot read its file."
+    },
+    "purchaseUrl": {
+      "$ref": "#/$defs/web",
+      "description": "Where the package is sold."
+    },
+    "priceHint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "amount"
+      ],
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+        }
+      }
+    },
+    "summary": {
+      "$ref": "#/$defs/text",
+      "description": "One line for the catalogue."
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      }
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "homepage": {
+      "$ref": "#/$defs/web"
+    },
+    "repository": {
+      "$ref": "#/$defs/web"
+    },
+    "issuesUrl": {
+      "$ref": "#/$defs/web"
+    },
+    "reproducibleBuild": {
+      "type": "boolean"
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "screenshots": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      }
+    },
+    "yanked": {
+      "type": "boolean",
+      "description": "Withdrawn: nobody can install it any more."
+    },
+    "deprecated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "deprecatedAtUtc"
+      ],
+      "properties": {
+        "successorId": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "deprecatedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "url",
+        "sha256"
+      ],
+      "properties": {
+        "file": false,
+        "package": false,
+        "purchaseUrl": false,
+        "priceHint": false
+      }
+    },
+    {
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "url": false,
+        "sha256": false,
+        "package": false,
+        "purchaseUrl": false,
+        "priceHint": false
+      }
+    },
+    {
+      "required": [
+        "package",
+        "purchaseUrl"
+      ],
+      "properties": {
+        "url": false,
+        "file": false,
+        "sha256": false
+      }
+    }
+  ],
+  "$defs": {
+    "text": {
+      "description": "One text in English, or one per language with an English one.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": [
+            "en"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+    },
+    "web": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A NuGet version range; 1.2.0 is that version or a newer one."
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/text"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "about": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "plugin",
+            "overlay-component",
+            "overlay-theme",
+            "overlay-preset",
+            "overlay-component-static",
+            "operator-panel",
+            "template",
+            "speech-voice",
+            "show"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/text"
+            }
+          ]
+        },
+        "author": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hostVersionRange": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The StreamWeaver versions it runs in, as a NuGet version range."
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "any",
+              "windows",
+              "macos",
+              "linux"
+            ]
+          }
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "packages": {
+              "$ref": "#/$defs/packages"
+            },
+            "providers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "minInstances": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/text"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "hostCapabilities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "recommends": {
+          "$ref": "#/$defs/packages"
+        },
+        "conflicts": {
+          "$ref": "#/$defs/packages"
+        }
+      }
+    }
+  }
+}

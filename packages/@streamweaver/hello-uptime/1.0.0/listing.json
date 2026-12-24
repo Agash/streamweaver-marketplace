@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schema/listing.schema.json",
+  "file": "streamweaver-hello-uptime.swpkg",
+  "summary": "Answers !uptime in chat with how long the stream has been running.",
+  "tags": ["command", "starter", "uptime"],
+  "category": "commands",
+  "repository": "https://github.com/Agash/streamweaver-marketplace"
+}

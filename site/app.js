@@ -1,201 +1,131 @@
-// StreamWeaver Marketplace browse site. Consumes the per-type shards generated
-// by the publish-registry workflow and renders a filterable card grid. Each card
-// links to streamweaver://install for deep-link install in the running app, plus
-// a fallback "Download" link for users without the app installed.
+/** The website of the marketplace: shows what the app reads, with links that open the app. */
 
-const TYPE_LABELS = {
-  "plugin": "Plugins",
-  "template": "Templates",
-  "template-pack": "Template Packs",
-  "overlay-component-static": "Static Overlays",
-  "overlay-component": "Overlay Components",
+const kinds = {
+  show: "Complete setups",
+  "overlay-preset": "Overlays",
+  "overlay-component": "Overlay components",
+  "overlay-component-static": "HTML components",
   "overlay-theme": "Themes",
-  "overlay-preset": "Presets",
-  "speech-voice": "Speech Voices",
+  "operator-panel": "Operator panels",
+  template: "Blueprint templates",
+  plugin: "Plugins",
+  "speech-voice": "Voices",
 };
 
-let state = {
-  registryIndex: null,
-  packagesByType: {},     // type -> [package entry]
-  selectedType: "all",
-  search: "",
-  verifiedOnly: false,
-};
+const contentNames = { overlays: "Overlays", components: "Components", themes: "Themes", blueprintTemplates: "Blueprint templates" };
 
-function $(sel) { return document.querySelector(sel); }
-function $$(sel) { return [...document.querySelectorAll(sel)]; }
+const search = document.querySelector("#search");
+const types = document.querySelector("#types");
+const verified = document.querySelector("#verified");
+const message = document.querySelector("#message");
+const list = document.querySelector("#packages");
 
-async function load() {
-  const index = await fetch("registry/index.json").then(r => r.json());
-  state.registryIndex = index;
+let packages = [];
+let chosen;
 
-  for (const [type, rel] of Object.entries(index.shards ?? {})) {
-    try {
-      const shard = await fetch(`registry/${rel.replace(/^registry\//, "")}`).then(r => r.json());
-      state.packagesByType[type] = shard.packages ?? [];
-    } catch (e) {
-      console.warn(`Failed to load shard for ${type}`, e);
+/** A text in the visitor's language: the exact one, then its script or language, then English. */
+function text(value) {
+  if (value === undefined || value === null || typeof value === "string") return value ?? "";
+  const byName = new Map(Object.entries(value).map(([name, entry]) => [name.toLowerCase(), entry]));
+  for (const wanted of navigator.languages) {
+    const { language, script } = new Intl.Locale(wanted).maximize();
+    for (const name of [wanted, `${language}-${script}`, language]) {
+      const found = byName.get(name.toLowerCase());
+      if (found) return found;
     }
+    if (language === "pt" && byName.has("pt-br")) return byName.get("pt-br");
   }
-
-  renderFilterChips();
-  render();
+  return value.en ?? "";
 }
 
-function renderFilterChips() {
-  const host = $("#type-filters");
-  host.innerHTML = "";
-  const chips = [{ key: "all", label: "All" }];
-  for (const [type, label] of Object.entries(TYPE_LABELS)) {
-    if (state.packagesByType[type]?.length) {
-      chips.push({ key: type, label });
-    }
-  }
-  for (const chip of chips) {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = "filter-chip" + (chip.key === state.selectedType ? " active" : "");
-    el.textContent = chip.label;
-    el.addEventListener("click", () => {
-      state.selectedType = chip.key;
-      renderFilterChips();
-      render();
-    });
-    host.appendChild(el);
-  }
+function element(name, properties = {}, ...children) {
+  const created = Object.assign(document.createElement(name), properties);
+  created.append(...children.filter((child) => child !== undefined));
+  return created;
+}
+
+function matches(item) {
+  if (chosen !== undefined && item.type !== chosen) return false;
+  if (verified.checked && !item.verified) return false;
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const inside = [item.id, text(item.name), text(item.summary), text(item.description), item.author, ...(item.tags ?? []), ...namesIn(item)].join(" ").toLowerCase();
+  return words.every((word) => inside.includes(word));
+}
+
+function namesIn(item) {
+  return Object.keys(contentNames).flatMap((key) => (item.contents?.[key] ?? []).map(text));
+}
+
+function card(item) {
+  const address = new URLSearchParams({ id: item.id, version: item.version });
+  return element(
+    "li",
+    {},
+    item.icon === undefined ? undefined : element("img", { src: item.icon, alt: "", loading: "lazy" }),
+    element("h2", {}, text(item.name)),
+    element("p", { className: "by" }, [kinds[item.type] ?? item.type, item.version, item.author].filter(Boolean).join(", "), item.verified ? element("span", { className: "verified" }, "Verified") : undefined),
+    element("p", {}, text(item.summary) || text(item.description)),
+    item.deprecated === undefined ? undefined : element("p", { className: "notice" }, text(item.deprecated.reason)),
+    details(item),
+    item.purchaseUrl === undefined
+      ? element("a", { className: "action", href: `streamweaver://install?${address}` }, "Install in StreamWeaver")
+      : element("a", { className: "action", href: item.purchaseUrl, rel: "noopener" }, item.priceHint === undefined ? "Buy from the author" : `Buy from the author, about ${item.priceHint.amount} ${item.priceHint.currency}`),
+  );
+}
+
+function details(item) {
+  const rows = Object.entries(contentNames)
+    .map(([key, name]) => [name, (item.contents?.[key] ?? []).map(text)])
+    .concat([[item.type === "show" ? "Installs" : "Needs", (item.requires?.packages ?? []).map(({ id }) => nameOf(id))], ["Connects to", (item.requires?.providers ?? []).map(({ id }) => id)]])
+    .filter(([, names]) => names.length > 0);
+  if (item.license) rows.push(["License", [item.license]]);
+  if (rows.length === 0) return undefined;
+  return element(
+    "details",
+    {},
+    element("summary", {}, "What is in it"),
+    element("dl", {}, ...rows.flatMap(([name, names]) => [element("dt", {}, name), element("dd", {}, names.join(", "))])),
+    element("p", { className: "id" }, item.id),
+  );
+}
+
+function nameOf(id) {
+  const found = packages.find((item) => item.id === id);
+  return found === undefined ? id : text(found.name);
 }
 
 function render() {
-  const host = $("#results");
-  const empty = $("#empty");
-  host.innerHTML = "";
-
-  const visible = [];
-  const sources = state.selectedType === "all"
-    ? Object.entries(state.packagesByType)
-    : [[state.selectedType, state.packagesByType[state.selectedType] ?? []]];
-
-  for (const [type, entries] of sources) {
-    for (const entry of entries) {
-      const latest = entry.versions?.[entry.latestVersion];
-      if (!latest || latest.yanked) continue;
-      if (!matches(latest)) continue;
-      visible.push({ type, entry, manifest: latest });
-    }
-  }
-
-  if (visible.length === 0) {
-    empty.classList.remove("hidden");
-    return;
-  }
-  empty.classList.add("hidden");
-
-  for (const v of visible) {
-    host.appendChild(buildCard(v));
-  }
+  const present = Object.keys(kinds).filter((type) => packages.some((item) => item.type === type));
+  types.replaceChildren(
+    ...[undefined, ...present].map((type) => {
+      const button = element("button", { type: "button", onclick: () => { chosen = type; render(); } }, type === undefined ? "Everything" : kinds[type]);
+      button.setAttribute("aria-pressed", String(type === chosen));
+      return button;
+    }),
+  );
+  const found = packages.filter(matches);
+  message.textContent = packages.length === 0 ? "Nothing has been published yet." : found.length === 0 ? "Nothing matches. Try fewer words or another kind." : "";
+  list.replaceChildren(...found.map(card));
 }
 
-function matches(manifest) {
-  if (state.verifiedOnly && !manifest.author?.verified) return false;
-  if (!state.search) return true;
-  const needle = state.search.toLowerCase();
-  const name = manifest.name?.values?.default?.toLowerCase() ?? "";
-  const summary = manifest.summary?.values?.default?.toLowerCase() ?? "";
-  const tags = (manifest.tags ?? []).map(t => t.toLowerCase());
-  return manifest.id.toLowerCase().includes(needle)
-    || name.includes(needle)
-    || summary.includes(needle)
-    || tags.some(t => t.includes(needle));
+async function read(file) {
+  const response = await fetch(file, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`${file} answered ${response.status}`);
+  return response.json();
 }
 
-function buildCard({ type, manifest }) {
-  const card = document.createElement("article");
-  card.className = "card";
-
-  const title = document.createElement("h3");
-  title.textContent = manifest.name?.values?.default ?? manifest.id;
-  card.appendChild(title);
-
-  const id = document.createElement("div");
-  id.className = "id";
-  id.textContent = manifest.id;
-  card.appendChild(id);
-
-  const summary = document.createElement("div");
-  summary.className = "summary";
-  summary.textContent = manifest.summary?.values?.default ?? "";
-  card.appendChild(summary);
-
-  const meta = document.createElement("div");
-  meta.className = "meta";
-  const authorText = manifest.author?.name ?? "";
-  meta.textContent = `${TYPE_LABELS[type] ?? type} • v${manifest.version}${authorText ? ` • by ${authorText}` : ""}`;
-  card.appendChild(meta);
-
-  const badges = document.createElement("div");
-  badges.className = "badges";
-  if (manifest.author?.verified) {
-    const b = document.createElement("span");
-    b.className = "badge badge-verified";
-    b.textContent = "Verified";
-    badges.appendChild(b);
-  }
-  if (manifest.artifact?.kind === "external") {
-    const b = document.createElement("span");
-    b.className = "badge badge-paid";
-    b.textContent = manifest.priceHint
-      ? `${manifest.priceHint.currency} ${manifest.priceHint.amount}`
-      : "Paid";
-    badges.appendChild(b);
-  }
-  card.appendChild(badges);
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  if (manifest.artifact?.kind === "external") {
-    const buy = document.createElement("a");
-    buy.className = "button";
-    buy.textContent = "Buy on author site";
-    buy.href = manifest.purchaseUrl ?? manifest.artifact.sourceUrl;
-    buy.target = "_blank";
-    buy.rel = "noopener noreferrer";
-    actions.appendChild(buy);
-  } else {
-    const install = document.createElement("a");
-    install.className = "button";
-    install.textContent = "Install in StreamWeaver";
-    install.href = `streamweaver://install?id=${encodeURIComponent(manifest.id)}&version=${encodeURIComponent(manifest.version)}`;
-    actions.appendChild(install);
-
-    if (manifest.artifact?.sourceUrl) {
-      const dl = document.createElement("a");
-      dl.className = "button secondary";
-      dl.textContent = "Download";
-      dl.href = manifest.artifact.sourceUrl;
-      dl.target = "_blank";
-      dl.rel = "noopener noreferrer";
-      actions.appendChild(dl);
-    }
-  }
-
-  card.appendChild(actions);
-  return card;
-}
-
-$("#search").addEventListener("input", e => {
-  state.search = e.target.value;
+try {
+  const index = await read("registry/index.json");
+  const shards = await Promise.all(Object.values(index.shards).map(read));
+  const place = (id) => (index.featured.includes(id) ? index.featured.indexOf(id) : Infinity);
+  packages = shards
+    .flatMap((shard) => shard.packages)
+    .filter((entry) => entry.latestVersion !== "")
+    .map((entry) => entry.versions[entry.latestVersion])
+    .toSorted((one, other) => (place(one.id) === place(other.id) ? text(one.name).localeCompare(text(other.name)) : place(one.id) - place(other.id)));
   render();
-});
-
-$("#verified-only").addEventListener("change", e => {
-  state.verifiedOnly = e.target.checked;
-  render();
-});
-
-load().catch(err => {
-  console.error("Failed to load registry", err);
-  const empty = $("#empty");
-  empty.classList.remove("hidden");
-  empty.innerHTML = `<h2>Registry unavailable.</h2><p>${err.message}</p>`;
-});
+} catch (error) {
+  console.error(error);
+  message.textContent = "The list could not be loaded. Reload the page to try again.";
+}
+for (const control of [search, verified]) control.addEventListener("input", render);

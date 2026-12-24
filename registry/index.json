@@ -1,10 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAtUtc": "2026-05-18T12:30:21.111Z",
+  "generatedAtUtc": "2026-12-24T19:30:35.064Z",
   "shards": {
     "template": "registry/template.json"
   },
-  "featured": [],
-  "starterPack": null,
-  "verificationStateUrl": null
+  "featured": []
 }
